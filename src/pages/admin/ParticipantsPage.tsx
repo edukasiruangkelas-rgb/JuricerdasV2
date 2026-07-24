@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Plus,
   Pencil,
@@ -14,6 +14,7 @@ import {
   CheckSquare,
   Layers,
   Info,
+  Search,
 } from "lucide-react";
 import {
   getEvents,
@@ -66,6 +67,9 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
   }[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 20;
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterCategoryId, setFilterCategoryId] = useState<string>("");
+  const [participantCategoryMap, setParticipantCategoryMap] = useState<Record<string, string[]>>({});
 
   const generateRegistrationNumber = useCallback(() => {
     if (!selectedEvent || participants.length === 0) return "REG-001";
@@ -96,6 +100,8 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
   useEffect(() => {
     if (selectedEvent) {
       setCurrentPage(1);
+      setSearchQuery("");
+      setFilterCategoryId("");
       loadParticipants(selectedEvent.id);
       loadCategories(selectedEvent.id);
     }
@@ -117,8 +123,12 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
   async function loadParticipants(eventId: string) {
     try {
       setLoadingParticipants(true);
-      const data = await getParticipants(eventId);
+      const [data, catMap] = await Promise.all([
+        getParticipants(eventId),
+        getParticipantCategoriesByEvent(eventId),
+      ]);
       setParticipants(data);
+      setParticipantCategoryMap(catMap);
     } catch {
       showToast("Gagal memuat peserta", "error");
     } finally {
@@ -334,8 +344,31 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
     }
   }
 
-  const totalPages = Math.ceil(participants.length / PAGE_SIZE);
-  const paginatedParticipants = participants.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const filteredParticipants = useMemo(() => {
+    let result = participants;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.group_name || "").toLowerCase().includes(q) ||
+          (p.registration_number || "").toLowerCase().includes(q)
+      );
+    }
+    if (filterCategoryId) {
+      result = result.filter((p) =>
+        (participantCategoryMap[p.id] || []).includes(filterCategoryId)
+      );
+    }
+    return result;
+  }, [participants, searchQuery, filterCategoryId, participantCategoryMap]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, filterCategoryId]);
+
+  const totalPages = Math.ceil(filteredParticipants.length / PAGE_SIZE);
+  const paginatedParticipants = filteredParticipants.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
     <div className="space-y-6">
@@ -425,6 +458,44 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
             </div>
           )}
 
+          {selectedEvent && participants.length > 0 && (
+            <div className="flex items-center gap-3">
+              <div className="relative flex-1 max-w-xs">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition"
+                  placeholder="Cari nama, kelompok, atau no registrasi..."
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <select
+                value={filterCategoryId}
+                onChange={(e) => setFilterCategoryId(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition cursor-pointer bg-white"
+              >
+                <option value="">Semua Kategori</option>
+                {categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>{cat.name}</option>
+                ))}
+              </select>
+              {(searchQuery || filterCategoryId) && (
+                <span className="text-[10px] font-bold text-slate-400">
+                  {filteredParticipants.length} dari {participants.length} data
+                </span>
+              )}
+            </div>
+          )}
+
           {loadingParticipants ? (
             <div className="flex items-center justify-center py-12">
               <Loader2 className="w-6 h-6 text-blue-500 animate-spin" />
@@ -467,7 +538,7 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
                     <th className="px-5 py-3 w-12">
                       <input
                         type="checkbox"
-                        checked={selectedParticipantIds.size === participants.length && participants.length > 0}
+                        checked={selectedParticipantIds.size === filteredParticipants.length && filteredParticipants.length > 0}
                         onChange={toggleSelectAll}
                         className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 accent-blue-600 cursor-pointer"
                       />
@@ -528,7 +599,7 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
               {totalPages > 1 && (
                 <div className="flex items-center justify-between px-4 py-3">
                   <span className="text-[10px] font-bold text-slate-400">
-                    Halaman {currentPage} dari {totalPages} ({participants.length} data)
+                    Halaman {currentPage} dari {totalPages} ({filteredParticipants.length} data)
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
