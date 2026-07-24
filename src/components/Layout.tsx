@@ -20,6 +20,8 @@ import {
   Folder,
   Moon,
   Sun,
+  Menu,
+  X,
 } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 
@@ -48,6 +50,7 @@ export default function Layout({ children, toast }: LayoutProps) {
   const location = useLocation();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("darkMode") === "true");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (darkMode) {
@@ -57,6 +60,10 @@ export default function Layout({ children, toast }: LayoutProps) {
     }
     localStorage.setItem("darkMode", String(darkMode));
   }, [darkMode]);
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
 
   const [timeString, setTimeString] = useState(() => {
     const now = new Date();
@@ -112,8 +119,18 @@ export default function Layout({ children, toast }: LayoutProps) {
         </div>
       )}
 
+      {/* SIDEBAR OVERLAY */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       {/* SIDEBAR */}
-      <aside className="w-[280px] bg-[#071120] text-slate-300 flex flex-col justify-between shrink-0 relative border-r border-slate-800/40 min-h-screen">
+      <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-[280px] bg-[#071120] text-slate-300 flex flex-col justify-between shrink-0 border-r border-slate-800/40 min-h-screen transition-transform duration-300 ${
+        sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+      }`}>
         <div className="flex flex-col">
           <div className="p-6 border-b border-slate-800/40 flex items-center gap-3">
             <div className="w-10 h-10 bg-gradient-to-br from-amber-300 to-amber-500 rounded-lg flex items-center justify-center shadow-md">
@@ -226,23 +243,29 @@ export default function Layout({ children, toast }: LayoutProps) {
 
       {/* MAIN */}
       <main className="flex-grow flex flex-col justify-between overflow-y-auto h-screen relative bg-[#F4F6F9] dark:bg-slate-900">
-        <div className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700 py-4 px-8 flex justify-between items-center shrink-0">
-          <div className="flex items-center gap-4">
+        <div className="bg-white dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700 py-4 px-4 sm:px-8 flex justify-between items-center shrink-0">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl text-slate-600 dark:text-slate-300 transition cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
             <div className="flex flex-col">
-              <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
+              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-none">
                 {NAV_ITEMS.find((n) => isActive(n.path))?.name || "Dashboard"}
               </h1>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1 hidden sm:block">
                 Selamat datang, {profile?.full_name || "Admin"}
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 px-3.5 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-600 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <div className="flex items-center gap-2 sm:gap-4">
+            <div className="hidden md:flex items-center gap-2 px-3.5 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-600 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">
               <Calendar className="w-4 h-4 text-[#1E62D4]" />
               <span>{dateString}</span>
             </div>
-            <div className="flex items-center gap-2 px-3.5 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-600 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-600 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300">
               <Clock className="w-4 h-4 text-[#1E62D4]" />
               <span>{timeString}</span>
             </div>
@@ -252,9 +275,9 @@ export default function Layout({ children, toast }: LayoutProps) {
           </div>
         </div>
 
-        <div className="flex-grow p-8">{children}</div>
+        <div className="flex-grow p-4 sm:p-8">{children}</div>
 
-        <div className="bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 py-4 px-8 flex justify-between items-center text-[10px] text-slate-400 dark:text-slate-500">
+        <div className="bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 py-4 px-4 sm:px-8 flex justify-between items-center text-[10px] text-slate-400 dark:text-slate-500">
           <div>
             © 2026 <span className="font-semibold text-slate-500 dark:text-slate-400">RekapLomba</span>. All rights reserved.
           </div>
