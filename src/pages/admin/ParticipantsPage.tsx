@@ -334,6 +334,9 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
     }
   }
 
+  const totalPages = Math.ceil(participants.length / PAGE_SIZE);
+  const paginatedParticipants = participants.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -635,8 +638,6 @@ export default function ParticipantsPage({ showToast }: { showToast: (msg: strin
                   <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
                     {categories.map((cat) => {
                       const checked = selectedCategories.includes(cat.id);
-  const totalPages = Math.ceil(participants.length / PAGE_SIZE);
-  const paginatedParticipants = participants.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   return (
                         <label
