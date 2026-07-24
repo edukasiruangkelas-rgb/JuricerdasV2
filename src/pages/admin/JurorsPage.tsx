@@ -18,6 +18,7 @@ import {
   getJuryAssignmentsByEvent,
   assignJuryToCategory,
   removeJuryFromCategory,
+  deleteJuror,
 } from "../../lib/api";
 import type { Event, User as UserType, Category, JuryAssignment } from "../../types";
 import { supabase } from "../../lib/supabase";
@@ -43,6 +44,7 @@ export default function JurorsPage({ showToast }: { showToast: (msg: string, typ
   const [showAssignModal, setShowAssignModal] = useState<JurorWithAssignments | null>(null);
   const [saving, setSaving] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState<JurorWithAssignments | null>(null);
 
   const [form, setForm] = useState({
     full_name: "",
@@ -189,6 +191,21 @@ export default function JurorsPage({ showToast }: { showToast: (msg: string, typ
     }
   }
 
+  async function handleDeleteJuror() {
+    if (!showDeleteConfirm) return;
+    try {
+      setSaving(true);
+      await deleteJuror(showDeleteConfirm.id);
+      showToast("Juri berhasil dihapus", "success");
+      setShowDeleteConfirm(null);
+      if (selectedEvent) loadJurorsAndAssignments(selectedEvent.id);
+    } catch (err: any) {
+      showToast(err.message || "Gagal menghapus juri", "error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -289,12 +306,21 @@ export default function JurorsPage({ showToast }: { showToast: (msg: string, typ
                       </div>
                     )}
                   </div>
-                  <button
-                    onClick={() => setShowAssignModal(juror)}
-                    className="px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 transition cursor-pointer shrink-0"
-                  >
-                    Atur Penugasan
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      onClick={() => setShowAssignModal(juror)}
+                      className="px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 transition cursor-pointer"
+                    >
+                      Atur Penugasan
+                    </button>
+                    <button
+                      onClick={() => setShowDeleteConfirm(juror)}
+                      className="p-2 hover:bg-rose-50 rounded-xl text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                      title="Hapus juri"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -415,6 +441,39 @@ export default function JurorsPage({ showToast }: { showToast: (msg: string, typ
                 className="w-full py-2.5 rounded-xl bg-[#1E62D4] hover:bg-[#1552BA] text-white text-xs font-bold transition cursor-pointer"
               >
                 Selesai
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation */}
+      {showDeleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 p-6 animate-fade-in">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-rose-100 flex items-center justify-center">
+                <AlertTriangle className="w-5 h-5 text-rose-600" />
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900">Hapus Juri?</h3>
+            </div>
+            <p className="text-sm text-slate-500 mb-6">
+              Juri <strong>{showDeleteConfirm.full_name}</strong> ({showDeleteConfirm.email}) akan dihapus permanen beserta semua penugasan dan skor terkait.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setShowDeleteConfirm(null)}
+                className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 transition cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                onClick={handleDeleteJuror}
+                disabled={saving}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                {saving && <Loader2 className="w-4 h-4 animate-spin" />}
+                Ya, Hapus
               </button>
             </div>
           </div>
